@@ -1,0 +1,168 @@
+'use client';
+
+import React, { useEffect, useRef, useImperativeHandle, forwardRef, useState } from 'react';
+import { createChart, type IChartApi, type ISeriesApi, type UTCTimestamp, LineStyle } from 'lightweight-charts';
+import type { OhlcData, VolumeData } from '@/types';
+
+interface CryptoChartProps {
+  ticker: string;
+  onDataLoaded: (data: OhlcData[]) => void;
+}
+
+export interface CryptoChartRef {
+  takeScreenshot: () => Promise<string | null>;
+}
+
+async function fetchBinanceData(ticker: string): Promise<{ ohlc: OhlcData[], volume: VolumeData[] }> {
+  const response = await fetch(`https://api.binance.com/api/v3/klines?symbol=${ticker}&interval=1h&limit=200`);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch data from Binance for ${ticker}`);
+  }
+  const data = await response.json();
+  
+  const ohlc: OhlcData[] = [];
+  const volume: VolumeData[] = [];
+
+  data.forEach((d: any) => {
+    const time = (d[0] / 1000) as UTCTimestamp;
+    const open = parseFloat(d[1]);
+    const high = parseFloat(d[2]);
+    const low = parseFloat(d[3]);
+    const close = parseFloat(d[4]);
+    const vol = parseFloat(d[5]);
+    
+    ohlc.push({ time, open, high, low, close });
+    volume.push({ time, value: vol, color: close > open ? 'rgba(0, 150, 136, 0.5)' : 'rgba(255, 82, 82, 0.5)' });
+  });
+
+  return { ohlc, volume };
+}
+
+
+export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticker, onDataLoaded }, ref) => {
+  const chartContainerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const [theme, setTheme] = useState('dark');
+
+  useEffect(() => {
+    const handleThemeChange = () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        setTheme(isDark ? 'dark' : 'light');
+    };
+    handleThemeChange();
+    const observer = new MutationObserver(handleThemeChange);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+  
+  useEffect(() => {
+    if (!chartContainerRef.current) return;
+
+    const chart = createChart(chartContainerRef.current, {
+      width: chartContainerRef.current.clientWidth,
+      height: 400,
+      layout: {
+        background: { color: 'transparent' },
+        textColor: theme === 'dark' ? '#d1d5db' : '#1f2937',
+      },
+      grid: {
+        vertLines: { color: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)' },
+        horzLines: { color: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)' },
+      },
+      timeScale: {
+        borderColor: theme === 'dark' ? '#4b5563' : '#d1d5db',
+      },
+      rightPriceScale: {
+        borderColor: theme === 'dark' ? '#4b5563' : '#d1d5db',
+      },
+    });
+    chartRef.current = chart;
+    
+    candlestickSeriesRef.current = chart.addCandlestickSeries({
+        upColor: '#26a69a',
+        downColor: '#ef5350',
+        borderDownColor: '#ef5350',
+        borderUpColor: '#26a69a',
+        wickDownColor: '#ef5350',
+        wickUpColor: '#26a69a',
+    });
+
+    volumeSeriesRef.current = chart.addHistogramSeries({
+        priceFormat: { type: 'volume' },
+        priceScaleId: '',
+    });
+    chart.priceScale('').applyOptions({ scaleMargins: { top: 0.7, bottom: 0 } });
+
+    const handleResize = () => {
+      if (chartContainerRef.current) {
+        chart.resize(chartContainerRef.current.clientWidth, 400);
+      }
+    };
+
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      chart.remove();
+      chartRef.current = null;
+    };
+  }, [theme]);
+
+  useEffect(() => {
+    if (!chartRef.current) return;
+    
+    chartRef.current.applyOptions({
+      layout: {
+        textColor: theme === 'dark' ? '#d1d5db' : '#1f2937',
+      },
+      grid: {
+        vertLines: { color: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)' },
+        horzLines: { color: theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)' },
+      },
+       timeScale: {
+        borderColor: theme === 'dark' ? '#4b5563' : '#d1d5db',
+      },
+      rightPriceScale: {
+        borderColor: theme === 'dark' ? '#4b5563' : '#d1d5db',
+      },
+    })
+  }, [theme])
+
+  useEffect(() => {
+    let isMounted = true;
+    async function getData() {
+      try {
+        const { ohlc, volume } = await fetchBinanceData(ticker);
+        if (isMounted && candlestickSeriesRef.current && volumeSeriesRef.current) {
+          candlestickSeriesRef.current.setData(ohlc);
+          volumeSeriesRef.current.setData(volume);
+          chartRef.current?.timeScale().fitContent();
+          onDataLoaded(ohlc);
+        }
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    getData();
+    return () => { isMounted = false };
+  }, [ticker, onDataLoaded]);
+  
+  useImperativeHandle(ref, () => ({
+    takeScreenshot: async () => {
+      if (!chartRef.current) return null;
+      try {
+        const canvas = await chartRef.current.takeScreenshot();
+        return canvas.toDataURL('image/png');
+      } catch (error) {
+        console.error("Error taking screenshot:", error);
+        return null;
+      }
+    },
+  }));
+
+  return <div ref={chartContainerRef} style={{ width: '100%', height: '400px' }} />;
+});
+
+CryptoChart.displayName = 'CryptoChart';
