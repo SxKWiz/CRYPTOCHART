@@ -10,7 +10,8 @@ import { useToast } from '@/hooks/use-toast';
 import { analyzeChartAction } from './actions';
 import type { TradeSignal, OhlcData } from '@/types';
 import { LoaderCircle } from 'lucide-react';
-import { FIREBASE_CONFIG } from '@/lib/config';
+import { useAuth } from '@/components/auth-provider';
+import Link from 'next/link';
 
 const popularPairs = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT'];
 
@@ -21,18 +22,15 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const chartRef = useRef<CryptoChartRef>(null);
   const { toast } = useToast();
-
-  const isFirebaseConfigured = Object.values(FIREBASE_CONFIG).every(Boolean);
+  const { user } = useAuth();
 
   const handleAnalysis = useCallback(async () => {
-    if (!chartRef.current || !isFirebaseConfigured) {
-      if (!isFirebaseConfigured) {
-        toast({
-          variant: 'destructive',
-          title: 'Firebase Not Configured',
-          description: 'Please set up your Firebase credentials in .env.local to save and view analysis history.',
-        });
-      }
+    if (!chartRef.current || !user) {
+       toast({
+        variant: 'destructive',
+        title: 'Authentication Required',
+        description: 'You must be logged in to perform an analysis.',
+      });
       return;
     }
 
@@ -51,7 +49,7 @@ export default function Home() {
         ticker,
       };
 
-      const result = await analyzeChartAction(aiInput);
+      const result = await analyzeChartAction(aiInput, user.uid);
 
       if (result.error) {
         throw new Error(result.error);
@@ -75,7 +73,7 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
-  }, [ticker, ohlcvData, toast, isFirebaseConfigured]);
+  }, [ticker, ohlcvData, toast, user]);
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -117,7 +115,7 @@ export default function Home() {
               <p className="text-muted-foreground text-sm">Powered by Gemini 2.5 Pro</p>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <Button onClick={handleAnalysis} disabled={isLoading || !isFirebaseConfigured} size="lg" className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
+              <Button onClick={handleAnalysis} disabled={isLoading || !user} size="lg" className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
                 {isLoading ? (
                   <>
                     <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
@@ -127,9 +125,9 @@ export default function Home() {
                   'Analyze Chart'
                 )}
               </Button>
-              {!isFirebaseConfigured && (
-                 <p className="text-xs text-destructive text-center p-2 rounded-md border border-destructive/50 bg-destructive/10">
-                  Firebase is not configured. Analysis history will not be available. Please add your credentials to `.env.local`.
+              {!user && (
+                 <p className="text-xs text-center p-2 rounded-md border">
+                  Please <Link href="/login" className="underline font-semibold">login</Link> to use the analysis feature.
                 </p>
               )}
               {analysis ? (

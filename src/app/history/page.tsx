@@ -1,16 +1,22 @@
-import { db, isFirebaseConfigured } from '@/lib/firebase';
+'use client';
+
+import { db, isFirebaseConfigured, auth } from '@/lib/firebase';
 import type { Analysis } from '@/types';
-import { collection, getDocs, orderBy, query, limit } from 'firebase/firestore';
+import { collection, getDocs, orderBy, query, where, limit } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { useAuth } from '@/components/auth-provider';
+import { useEffect, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
 
-async function getAnalyses(): Promise<Analysis[]> {
-  if (!isFirebaseConfigured) {
-    console.log("Firebase not configured, skipping fetch.");
+async function getAnalyses(userId: string): Promise<Analysis[]> {
+  if (!isFirebaseConfigured || !userId) {
+    console.log("Firebase not configured or user not logged in, skipping fetch.");
     return [];
   }
   const analysesCol = collection(db, 'analyses');
-  const q = query(analysesCol, orderBy('createdAt', 'desc'), limit(50));
+  const q = query(analysesCol, where("userId", "==", userId), orderBy('createdAt', 'desc'), limit(50));
   const analysesSnapshot = await getDocs(q);
   const analysesList = analysesSnapshot.docs.map(doc => ({
     id: doc.id,
@@ -19,8 +25,29 @@ async function getAnalyses(): Promise<Analysis[]> {
   return analysesList;
 }
 
-export default async function HistoryPage() {
-  const analyses = await getAnalyses();
+export default function HistoryPage() {
+  const { user } = useAuth();
+  const [analyses, setAnalyses] = useState<Analysis[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (user) {
+      getAnalyses(user.uid).then(data => {
+        setAnalyses(data);
+        setLoading(false);
+      });
+    } else {
+      setLoading(false);
+    }
+  }, [user]);
+
+  if (loading) {
+     return (
+        <div className="flex h-[50vh] items-center justify-center">
+            <LoaderCircle className="h-8 w-8 animate-spin" />
+        </div>
+    )
+  }
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -31,11 +58,11 @@ export default async function HistoryPage() {
         </p>
       </div>
 
-      {!isFirebaseConfigured ? (
+      {!user ? (
         <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-12 text-center">
-            <h3 className="text-xl font-semibold">Firebase Not Configured</h3>
+            <h3 className="text-xl font-semibold">Authentication Required</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-                Please add your Firebase credentials to `.env.local` to view analysis history.
+                Please <Link href="/login" className="underline font-semibold">login</Link> to view your analysis history.
             </p>
         </div>
       ) : analyses.length === 0 ? (
@@ -86,5 +113,3 @@ export default async function HistoryPage() {
     </div>
   );
 }
-
-export const revalidate = 60; // Revalidate every 60 seconds

@@ -23,6 +23,7 @@ export type TradeSignal = {
 
 export interface Analysis extends Omit<TradeSignal, 'analysisSummary'> {
   id: string;
+  userId: string;
   ticker: string;
   analysisSummary: string;
   createdAt: Timestamp;
