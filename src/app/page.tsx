@@ -14,9 +14,16 @@ import { useAuth } from '@/components/auth-provider';
 import Link from 'next/link';
 
 const popularPairs = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT'];
+const timeframes = [
+  { value: '15m', label: '15 Minutes' },
+  { value: '1h', label: '1 Hour' },
+  { value: '4h', label: '4 Hours' },
+  { value: '1d', label: '1 Day' },
+];
 
 export default function Home() {
   const [ticker, setTicker] = useState('BTCUSDT');
+  const [interval, setInterval] = useState('1h');
   const [ohlcvData, setOhlcvData] = useState<OhlcData[]>([]);
   const [analysis, setAnalysis] = useState<TradeSignal | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,8 +52,9 @@ export default function Home() {
 
       const aiInput = {
         chartDataUri,
-        ohlcvData: ohlcvData.map(d => ({...d, timestamp: d.time})),
+        ohlcvData,
         ticker,
+        interval,
       };
 
       const result = await analyzeChartAction(aiInput, user.uid);
@@ -59,7 +67,7 @@ export default function Home() {
         setAnalysis(result.data.tradeSignal);
         toast({
           title: 'Analysis Complete',
-          description: `Successfully analyzed ${ticker}.`,
+          description: `Successfully analyzed ${ticker} on the ${interval} timeframe.`,
         });
       }
     } catch (error) {
@@ -73,7 +81,7 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
-  }, [ticker, ohlcvData, toast, user]);
+  }, [ticker, ohlcvData, toast, user, interval]);
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -83,25 +91,40 @@ export default function Home() {
             <CardHeader className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>{ticker} Chart</CardTitle>
-                <p className="text-muted-foreground text-sm">1-hour interval from Binance</p>
+                <p className="text-muted-foreground text-sm">{timeframes.find(t => t.value === interval)?.label} interval from Binance</p>
               </div>
-              <Select value={ticker} onValueChange={setTicker}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Select a pair" />
-                </SelectTrigger>
-                <SelectContent>
-                  {popularPairs.map((pair) => (
-                    <SelectItem key={pair} value={pair}>
-                      {pair}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex gap-2">
+                <Select value={interval} onValueChange={setInterval}>
+                    <SelectTrigger className="w-[120px]">
+                      <SelectValue placeholder="Select interval" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {timeframes.map((tf) => (
+                        <SelectItem key={tf.value} value={tf.value}>
+                          {tf.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={ticker} onValueChange={setTicker}>
+                    <SelectTrigger className="w-[180px]">
+                      <SelectValue placeholder="Select a pair" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {popularPairs.map((pair) => (
+                        <SelectItem key={pair} value={pair}>
+                          {pair}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+              </div>
             </CardHeader>
             <CardContent>
               <CryptoChart
                 ref={chartRef}
                 ticker={ticker}
+                interval={interval}
                 onDataLoaded={setOhlcvData}
               />
             </CardContent>

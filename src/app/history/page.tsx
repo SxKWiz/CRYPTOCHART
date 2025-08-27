@@ -78,7 +78,7 @@ export default function HistoryPage() {
             <Card key={analysis.id}>
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <CardTitle>{analysis.ticker}</CardTitle>
+                  <CardTitle>{analysis.ticker} <span className="text-base font-medium text-muted-foreground">({analysis.interval})</span></CardTitle>
                   <Badge variant="outline">
                      {new Date(analysis.createdAt.seconds * 1000).toLocaleDateString()}
                   </Badge>

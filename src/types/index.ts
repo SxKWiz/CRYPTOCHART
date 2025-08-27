@@ -22,10 +22,11 @@ export type TradeSignal = {
   stopLossLevel: string;
 };
 
-export interface Analysis extends Omit<TradeSignal, 'analysisSummary'> {
+export interface Analysis {
   id: string;
   userId: string;
   ticker: string;
-  analysisSummary: string;
+  interval: string;
+  tradeSignal: TradeSignal;
   createdAt: Timestamp;
 }

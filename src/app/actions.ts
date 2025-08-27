@@ -23,6 +23,7 @@ export async function analyzeChartAction(
     await addDoc(collection(db, 'analyses'), {
       userId: userId,
       ticker: input.ticker,
+      interval: input.interval,
       tradeSignal: result.tradeSignal,
       createdAt: serverTimestamp(),
     });

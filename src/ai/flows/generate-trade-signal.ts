@@ -21,7 +21,7 @@ const OHLCVSchema = z.object({
   low: z.number(),
   close: z.number(),
   volume: z.number(),
-  timestamp: z.number(),
+  time: z.number(),
 });
 
 const GenerateTradeSignalInputSchema = z.object({
@@ -30,6 +30,7 @@ const GenerateTradeSignalInputSchema = z.object({
   ),
   ohlcvData: z.array(OHLCVSchema).describe('The OHLCV data for the chart.'),
   ticker: z.string().describe('The ticker symbol of the cryptocurrency.'),
+  interval: z.string().describe('The chart interval (e.g., 15m, 1h, 4h, 1d).'),
 });
 export type GenerateTradeSignalInput = z.infer<typeof GenerateTradeSignalInputSchema>;
 
@@ -67,6 +68,9 @@ const analyzeChartPrompt = ai.definePrompt({
 
   Here is the ticker symbol:
   {{ticker}}
+  
+  Here is the chart interval:
+  {{interval}}
   `,
 });
 

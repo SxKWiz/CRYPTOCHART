@@ -6,6 +6,7 @@ import type { OhlcData, VolumeData } from '@/types';
 
 interface CryptoChartProps {
   ticker: string;
+  interval: string;
   onDataLoaded: (data: OhlcData[]) => void;
 }
 
@@ -13,8 +14,8 @@ export interface CryptoChartRef {
   takeScreenshot: () => Promise<string | null>;
 }
 
-async function fetchBinanceData(ticker: string): Promise<{ ohlc: OhlcData[], volume: VolumeData[] }> {
-  const response = await fetch(`https://api.binance.com/api/v3/klines?symbol=${ticker}&interval=1h&limit=200`);
+async function fetchBinanceData(ticker: string, interval: string): Promise<{ ohlc: OhlcData[], volume: VolumeData[] }> {
+  const response = await fetch(`https://api.binance.com/api/v3/klines?symbol=${ticker}&interval=${interval}&limit=200`);
   if (!response.ok) {
     throw new Error(`Failed to fetch data from Binance for ${ticker}`);
   }
@@ -39,7 +40,7 @@ async function fetchBinanceData(ticker: string): Promise<{ ohlc: OhlcData[], vol
 }
 
 
-export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticker, onDataLoaded }, ref) => {
+export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticker, interval, onDataLoaded }, ref) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candlestickSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -138,7 +139,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
   
     async function setupChart() {
       try {
-        const { ohlc, volume } = await fetchBinanceData(ticker);
+        const { ohlc, volume } = await fetchBinanceData(ticker, interval);
         if (isMounted && candlestickSeriesRef.current && volumeSeriesRef.current) {
           candlestickSeriesRef.current.setData(ohlc);
           volumeSeriesRef.current.setData(volume);
@@ -146,7 +147,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
           onDataLoaded(ohlc);
           
           // Connect to WebSocket
-          const streamName = `${ticker.toLowerCase()}@kline_1h`;
+          const streamName = `${ticker.toLowerCase()}@kline_${interval}`;
           ws = new WebSocket(`wss://stream.binance.com:9443/ws/${streamName}`);
           
           ws.onmessage = (event) => {
@@ -184,7 +185,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
         ws.close();
       }
     };
-  }, [ticker, onDataLoaded]);
+  }, [ticker, interval, onDataLoaded]);
   
   useImperativeHandle(ref, () => ({
     takeScreenshot: async () => {
