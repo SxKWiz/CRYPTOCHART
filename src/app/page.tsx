@@ -45,7 +45,7 @@ export default function Home() {
 
       const aiInput = {
         chartDataUri,
-        ohlcvData: ohlcvData.map(d => ({...d, timestamp: d.time})),
+        ohlcvData: ohlcvData.map(d => ({...d, timestamp: d.time, volume: d.volume})),
         ticker,
       };
 
