@@ -7,6 +7,8 @@ export type OhlcData = {
   low: number;
   close: number;
   volume: number;
+  sma20?: number;
+  sma50?: number;
 };
 
 export type VolumeData = {
