@@ -22,6 +22,7 @@ export type TradeSignal = {
   entryPriceRange: string;
   takeProfitTargets: string[];
   stopLossLevel: string;
+  riskRewardRatio: number;
 };
 
 export interface Analysis {

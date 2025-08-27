@@ -26,7 +26,7 @@ const OHLCVSchema = z.object({
 
 const GenerateTradeSignalInputSchema = z.object({
   chartDataUri: z.string().describe(
-    "A candlestick chart image as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+    "A candlestick chart image as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'"
   ),
   ohlcvData: z.array(OHLCVSchema).describe('The OHLCV data for the chart.'),
   ticker: z.string().describe('The ticker symbol of the cryptocurrency.'),
@@ -39,6 +39,7 @@ const TradeSignalSchema = z.object({
   entryPriceRange: z.string().describe('The recommended entry price range for the trade.'),
   takeProfitTargets: z.array(z.string()).describe('The recommended take profit targets for the trade.'),
   stopLossLevel: z.string().describe('The recommended stop loss level for the trade.'),
+  riskRewardRatio: z.number().describe('The calculated risk/reward ratio for the trade, based on the first take profit target.'),
 });
 
 const GenerateTradeSignalOutputSchema = z.object({
@@ -59,6 +60,8 @@ const analyzeChartPrompt = ai.definePrompt({
   You are provided a candlestick chart image and OHLCV data for a cryptocurrency, your task is to provide a detailed analysis of the chart and a trade signal.
   The trade signal should include the entry price range, take profit targets, and stop loss level.
   You must not be creative with the analysis and be very strict, only using the information provided.
+
+  You must also calculate the risk/reward ratio. The potential reward is the difference between the first take-profit target and the average entry price. The risk is the difference between the average entry price and the stop-loss level. The ratio is reward / risk.
 
   Here is the candlestick chart:
   {{media url=chartDataUri}}
