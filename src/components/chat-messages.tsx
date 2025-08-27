@@ -2,8 +2,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import type { Message, TradeSignal } from "@/types";
 import { Badge } from "./ui/badge";
-import { CheckCircle, TrendingDown, TrendingUp, XCircle, Info, Bot, LoaderCircle } from "lucide-react";
+import { CheckCircle, TrendingDown, TrendingUp, XCircle, Info, Bot, LoaderCircle, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Avatar, AvatarFallback } from "./ui/avatar";
 
 interface ChatMessagesProps {
   messages: Message[];
@@ -79,11 +80,13 @@ export function ChatMessages({ messages, isLoading }: ChatMessagesProps) {
   return (
     <div className="space-y-4">
       {messages.map((message, index) => (
-        <div key={index} className={cn("flex items-start gap-3", message.role === 'user' ? 'justify-end' : '')}>
+        <div key={index} className={cn("flex items-start gap-3", message.role === 'user' ? 'justify-end' : 'justify-start')}>
             {message.role === 'model' && (
-                 <div className="bg-primary/10 p-2 rounded-full self-start">
-                    <Bot className="h-5 w-5 text-primary" />
-                </div>
+                <Avatar className="h-8 w-8 border">
+                    <AvatarFallback className="bg-primary/10">
+                        <Bot className="h-5 w-5 text-primary" />
+                    </AvatarFallback>
+                </Avatar>
             )}
              <div className={cn(
               "rounded-lg p-3 text-sm max-w-[90%]",
@@ -95,6 +98,13 @@ export function ChatMessages({ messages, isLoading }: ChatMessagesProps) {
                 <AnalysisResult analysis={message.content} />
               )}
           </div>
+           {message.role === 'user' && (
+                <Avatar className="h-8 w-8 border">
+                    <AvatarFallback>
+                        <User className="h-5 w-5 text-muted-foreground" />
+                    </AvatarFallback>
+                </Avatar>
+            )}
         </div>
       ))}
        {isLoading && (
