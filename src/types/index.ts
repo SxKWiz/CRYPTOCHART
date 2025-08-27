@@ -38,3 +38,5 @@ export type Message = {
     role: 'user' | 'model';
     content: string | TradeSignal;
 }
+
+export type ChatHistory = Message[];

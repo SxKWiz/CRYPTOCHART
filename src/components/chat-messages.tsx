@@ -2,11 +2,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import type { Message, TradeSignal } from "@/types";
 import { Badge } from "./ui/badge";
-import { CheckCircle, TrendingDown, TrendingUp, XCircle, Info, Bot } from "lucide-react";
+import { CheckCircle, TrendingDown, TrendingUp, XCircle, Info, Bot, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ChatMessagesProps {
   messages: Message[];
+  isLoading: boolean;
 }
 
 function AnalysisResult({ analysis }: { analysis: TradeSignal }) {
@@ -74,18 +75,18 @@ function AnalysisResult({ analysis }: { analysis: TradeSignal }) {
 }
 
 
-export function ChatMessages({ messages }: ChatMessagesProps) {
+export function ChatMessages({ messages, isLoading }: ChatMessagesProps) {
   return (
     <div className="space-y-4">
       {messages.map((message, index) => (
         <div key={index} className={cn("flex items-start gap-3", message.role === 'user' ? 'justify-end' : '')}>
             {message.role === 'model' && (
-                 <div className="bg-primary/10 p-2 rounded-full">
+                 <div className="bg-primary/10 p-2 rounded-full self-start">
                     <Bot className="h-5 w-5 text-primary" />
                 </div>
             )}
              <div className={cn(
-              "rounded-lg p-3 text-sm",
+              "rounded-lg p-3 text-sm max-w-[90%]",
               message.role === 'user' ? 'bg-muted' : 'bg-card border'
             )}>
               {typeof message.content === 'string' ? (
@@ -96,6 +97,16 @@ export function ChatMessages({ messages }: ChatMessagesProps) {
           </div>
         </div>
       ))}
+       {isLoading && (
+         <div className="flex items-start gap-3">
+           <div className="bg-primary/10 p-2 rounded-full">
+             <Bot className="h-5 w-5 text-primary" />
+           </div>
+           <div className="rounded-lg p-3 text-sm bg-card border flex items-center">
+             <LoaderCircle className="h-5 w-5 animate-spin text-muted-foreground" />
+           </div>
+         </div>
+      )}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CryptoChart, type CryptoChartRef } from '@/components/crypto-chart';
 import { ChatMessages } from '@/components/chat-messages';
 import { useToast } from '@/hooks/use-toast';
-import { analyzeChartAction } from './actions';
+import { analyzeChartAction, chatFollowUpAction } from './actions';
 import type { TradeSignal, OhlcData, Message } from '@/types';
 import { LoaderCircle } from 'lucide-react';
 import { useAuth } from '@/components/auth-provider';
@@ -28,6 +28,7 @@ export default function Home() {
   const [ohlcvData, setOhlcvData] = useState<OhlcData[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isResponding, setIsResponding] = useState(false);
   const chartRef = useRef<CryptoChartRef>(null);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -84,10 +85,38 @@ export default function Home() {
     }
   }, [ticker, ohlcvData, toast, user, interval]);
 
-  const handleSendMessage = (message: string) => {
-    // TODO: Implement follow-up message handling
-    console.log('Sending message:', message);
-  }
+  const handleSendMessage = async (messageContent: string) => {
+    if (!user) return;
+    
+    const newUserMessage: Message = { role: 'user', content: messageContent };
+    const newMessages = [...messages, newUserMessage];
+    setMessages(newMessages);
+    setIsResponding(true);
+
+    try {
+      const result = await chatFollowUpAction({
+        history: newMessages,
+        question: messageContent,
+      });
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+      if (result.data?.response) {
+        const newModelMessage: Message = { role: 'model', content: result.data.response };
+        setMessages(prev => [...prev, newModelMessage]);
+      }
+    } catch (error) {
+       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+      toast({
+        variant: 'destructive',
+        title: 'Follow-up Failed',
+        description: errorMessage,
+      });
+    } finally {
+      setIsResponding(false);
+    }
+  };
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -161,7 +190,7 @@ export default function Home() {
               )}
               <div className="flex-1 space-y-4 overflow-y-auto pr-4">
                  {messages.length > 0 ? (
-                    <ChatMessages messages={messages} />
+                    <ChatMessages messages={messages} isLoading={isResponding} />
                  ) : (
                     <div className="flex h-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
                         <p className="text-center text-muted-foreground">
@@ -171,7 +200,7 @@ export default function Home() {
                  )}
               </div>
                <div className="mt-auto">
-                <ChatInput onSubmit={handleSendMessage} disabled={messages.length === 0 || isLoading} />
+                <ChatInput onSubmit={handleSendMessage} disabled={messages.length === 0 || isLoading || isResponding} />
               </div>
             </CardContent>
           </Card>
