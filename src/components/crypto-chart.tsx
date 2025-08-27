@@ -205,13 +205,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
         visible: false,
     });
 
-    // RSI pane
-    chart.priceScale(rsiPriceScaleId).applyOptions({
-        height: 100,
-        scaleMargins: { top: 0.9, bottom: 0 },
-        visible: false,
-    });
-
+    // RSI Series (creates the RSI pane)
     rsiSeriesRef.current = chart.addLineSeries({
       priceScaleId: rsiPriceScaleId,
       color: 'rgba(255, 215, 0, 1)',
@@ -220,6 +214,13 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
     
     rsiSeriesRef.current.createPriceLine({ price: 70, color: 'rgba(255, 0, 0, 0.5)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Overbought' });
     rsiSeriesRef.current.createPriceLine({ price: 30, color: 'rgba(0, 255, 0, 0.5)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Oversold' });
+
+    // RSI pane options (applied after the series is created)
+    chart.priceScale(rsiPriceScaleId).applyOptions({
+        height: 100,
+        scaleMargins: { top: 0.9, bottom: 0 },
+        visible: false,
+    });
 
 
     // SMAs
