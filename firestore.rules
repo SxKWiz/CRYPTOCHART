@@ -2,11 +2,8 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow users to read their own analyses and create new ones.
-    // They cannot read analyses from other users, or update/delete any analysis.
-    match /analyses/{analysisId} {
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null;
+    match /{document=**} {
+      allow read, write: if true;
     }
   }
 }
