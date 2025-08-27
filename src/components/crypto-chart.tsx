@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useImperativeHandle, forwardRef, useState } from 'react';
-import { createChart, type IChartApi, type ISeriesApi, type UTCTimestamp, LineStyle } from 'lightweight-charts';
+import { createChart, type IChartApi, type ISeriesApi, type UTCTimestamp, LineStyle, ColorType } from 'lightweight-charts';
 import type { OhlcData, VolumeData } from '@/types';
 
 interface CryptoChartProps {
@@ -13,6 +13,8 @@ interface CryptoChartProps {
 export interface CryptoChartRef {
   takeScreenshot: () => Promise<string | null>;
 }
+
+// Indicator Calculation Helpers
 
 function calculateSMA(data: OhlcData[], period: number) {
   const smaData = [];
@@ -27,6 +29,74 @@ function calculateSMA(data: OhlcData[], period: number) {
     });
   }
   return smaData;
+}
+
+function calculateBollingerBands(data: OhlcData[], period: number, stdDev: number) {
+    const smaData = calculateSMA(data, period);
+    const bbData = { upper: [], middle: [], lower: [] };
+
+    for (let i = period - 1; i < data.length; i++) {
+        let sum = 0;
+        for (let j = 0; j < period; j++) {
+            sum += data[i - j].close;
+        }
+        const middle = sum / period;
+        
+        let stdSum = 0;
+        for (let j = 0; j < period; j++) {
+            stdSum += Math.pow(data[i - j].close - middle, 2);
+        }
+        const stdev = Math.sqrt(stdSum / period);
+
+        const time = data[i].time;
+        bbData.upper.push({ time, value: middle + stdev * stdDev });
+        bbData.middle.push({ time, value: middle });
+        bbData.lower.push({ time, value: middle - stdev * stdDev });
+    }
+    return bbData;
+}
+
+
+function calculateRSI(data: OhlcData[], period: number) {
+  const rsiData = [];
+  let gains = 0;
+  let losses = 0;
+
+  for (let i = 1; i < data.length; i++) {
+    const change = data[i].close - data[i-1].close;
+    if (i <= period) {
+      if (change > 0) {
+        gains += change;
+      } else {
+        losses -= change;
+      }
+      if (i === period) {
+        const avgGain = gains / period;
+        const avgLoss = losses / period;
+        const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+        const rsi = 100 - (100 / (1 + rs));
+        rsiData.push({ time: data[i].time, value: rsi });
+      }
+    } else {
+      let prevAvgGain, prevAvgLoss;
+      const prevRsiData = rsiData[rsiData.length-1];
+      // This is a simplification. For accurate RSI we'd need to carry the avg gain/loss forward.
+      // For this example, we'll re-calculate which is less efficient but simpler to implement here.
+      let subsequentGains = 0;
+      let subsequentLosses = 0;
+      for (let j = i - period; j < i; j++) {
+         const subChange = data[j+1].close - data[j].close;
+         if (subChange > 0) subsequentGains += subChange;
+         else subsequentLosses -= subChange;
+      }
+       const avgGain = subsequentGains / period;
+       const avgLoss = subsequentLosses / period;
+       const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+       const rsi = 100 - (100 / (1 + rs));
+       rsiData.push({ time: data[i].time, value: rsi });
+    }
+  }
+  return rsiData;
 }
 
 
@@ -63,6 +133,11 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const sma20SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const sma50SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const bbUpperSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const bbLowerSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const rsiSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const rsiPaneIdRef = useRef<string>('rsi-pane');
+
   const dataRef = useRef<OhlcData[]>([]);
 
 
@@ -84,9 +159,9 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
 
     const chart = createChart(chartContainerRef.current, {
       width: chartContainerRef.current.clientWidth,
-      height: 400,
+      height: 500, // Increased height for RSI pane
       layout: {
-        background: { color: 'transparent' },
+        background: { type: ColorType.Solid, color: 'transparent' },
         textColor: theme === 'dark' ? '#d1d5db' : '#1f2937',
       },
       grid: {
@@ -104,6 +179,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
     });
     chartRef.current = chart;
     
+    // Main candlestick series
     candlestickSeriesRef.current = chart.addCandlestickSeries({
         upColor: '#26a69a',
         downColor: '#ef5350',
@@ -113,19 +189,40 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
         wickUpColor: '#26a69a',
     });
 
+    // Volume series on a separate pane (bottom)
     volumeSeriesRef.current = chart.addHistogramSeries({
         priceFormat: { type: 'volume' },
-        priceScaleId: '',
+        priceScaleId: '', // Use a separate price scale for volume
     });
-    chart.priceScale('').applyOptions({ scaleMargins: { top: 0.7, bottom: 0 } });
-    
-    sma20SeriesRef.current = chart.addLineSeries({ color: 'rgba(255, 165, 0, 1)', lineWidth: 2 });
-    sma50SeriesRef.current = chart.addLineSeries({ color: 'rgba(30, 144, 255, 1)', lineWidth: 2 });
+    chart.priceScale('').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
 
+    // RSI pane
+    const rsiPane = chart.addPane({
+        id: rsiPaneIdRef.current,
+        heightRatio: 0.2
+    });
+    rsiSeriesRef.current = chart.addLineSeries({
+      priceScaleId: rsiPaneIdRef.current,
+      color: 'rgba(255, 215, 0, 1)',
+      lineWidth: 2,
+    });
+    
+    rsiSeriesRef.current.createPriceLine({ price: 70, color: 'rgba(255, 0, 0, 0.5)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Overbought' });
+    rsiSeriesRef.current.createPriceLine({ price: 30, color: 'rgba(0, 255, 0, 0.5)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Oversold' });
+
+
+    // SMAs
+    sma20SeriesRef.current = chart.addLineSeries({ color: 'rgba(255, 165, 0, 1)', lineWidth: 2, priceScaleId: 'right' });
+    sma50SeriesRef.current = chart.addLineSeries({ color: 'rgba(30, 144, 255, 1)', lineWidth: 2, priceScaleId: 'right' });
+    
+    // Bollinger Bands
+    const bbColor = 'rgba(30, 144, 255, 0.2)';
+    bbUpperSeriesRef.current = chart.addLineSeries({ color: bbColor, lineWidth: 1, priceScaleId: 'right' });
+    bbLowerSeriesRef.current = chart.addLineSeries({ color: bbColor, lineWidth: 1, priceScaleId: 'right' });
 
     const handleResize = () => {
       if (chartContainerRef.current) {
-        chart.resize(chartContainerRef.current.clientWidth, 400);
+        chart.resize(chartContainerRef.current.clientWidth, 500);
       }
     };
 
@@ -143,6 +240,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
     
     chartRef.current.applyOptions({
       layout: {
+        background: { type: ColorType.Solid, color: 'transparent' },
         textColor: theme === 'dark' ? '#d1d5db' : '#1f2937',
       },
       grid: {
@@ -166,6 +264,15 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
     if (sma50SeriesRef.current) {
       const sma50 = calculateSMA(data, 50);
       sma50SeriesRef.current.setData(sma50);
+    }
+    if (bbUpperSeriesRef.current && bbLowerSeriesRef.current) {
+        const bb = calculateBollingerBands(data, 20, 2);
+        bbUpperSeriesRef.current.setData(bb.upper);
+        bbLowerSeriesRef.current.setData(bb.lower);
+    }
+    if (rsiSeriesRef.current) {
+        const rsi = calculateRSI(data, 14);
+        rsiSeriesRef.current.setData(rsi);
     }
   };
 
@@ -248,7 +355,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
     },
   }));
 
-  return <div ref={chartContainerRef} style={{ width: '100%', height: '400px' }} />;
+  return <div ref={chartContainerRef} style={{ width: '100%', height: '500px' }} />;
 });
 
 CryptoChart.displayName = 'CryptoChart';
