@@ -62,40 +62,37 @@ function calculateRSI(data: OhlcData[], period: number) {
   let gains = 0;
   let losses = 0;
 
-  for (let i = 1; i < data.length; i++) {
-    const change = data[i].close - data[i-1].close;
-    if (i <= period) {
-      if (change > 0) {
-        gains += change;
-      } else {
-        losses -= change;
-      }
-      if (i === period) {
-        const avgGain = gains / period;
-        const avgLoss = losses / period;
-        const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-        const rsi = 100 - (100 / (1 + rs));
-        rsiData.push({ time: data[i].time, value: rsi });
-      }
+  // Calculate initial average gain and loss
+  for (let i = 1; i <= period; i++) {
+    const change = data[i].close - data[i - 1].close;
+    if (change > 0) {
+      gains += change;
     } else {
-      let prevAvgGain, prevAvgLoss;
-      const prevRsiData = rsiData[rsiData.length-1];
-      // This is a simplification. For accurate RSI we'd need to carry the avg gain/loss forward.
-      // For this example, we'll re-calculate which is less efficient but simpler to implement here.
-      let subsequentGains = 0;
-      let subsequentLosses = 0;
-      for (let j = i - period; j < i; j++) {
-         const subChange = data[j+1].close - data[j].close;
-         if (subChange > 0) subsequentGains += subChange;
-         else subsequentLosses -= subChange;
-      }
-       const avgGain = subsequentGains / period;
-       const avgLoss = subsequentLosses / period;
-       const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-       const rsi = 100 - (100 / (1 + rs));
-       rsiData.push({ time: data[i].time, value: rsi });
+      losses -= change;
     }
   }
+
+  let avgGain = gains / period;
+  let avgLoss = losses / period;
+
+  rsiData.push({ time: data[period].time, value: 100 - 100 / (1 + (avgGain / avgLoss)) });
+
+  for (let i = period + 1; i < data.length; i++) {
+    const change = data[i].close - data[i - 1].close;
+    
+    if (change > 0) {
+      avgGain = (avgGain * (period - 1) + change) / period;
+      avgLoss = (avgLoss * (period - 1)) / period;
+    } else {
+      avgGain = (avgGain * (period - 1)) / period;
+      avgLoss = (avgLoss * (period - 1) - change) / period;
+    }
+    
+    const rs = avgGain / avgLoss;
+    const rsi = 100 - (100 / (1 + rs));
+    rsiData.push({ time: data[i].time, value: rsi });
+  }
+
   return rsiData;
 }
 
@@ -136,7 +133,6 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
   const bbUpperSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const bbLowerSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const rsiSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const rsiPaneIdRef = useRef<string>('rsi-pane');
 
   const dataRef = useRef<OhlcData[]>([]);
 
@@ -159,7 +155,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
 
     const chart = createChart(chartContainerRef.current, {
       width: chartContainerRef.current.clientWidth,
-      height: 500, // Increased height for RSI pane
+      height: 500,
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
         textColor: theme === 'dark' ? '#d1d5db' : '#1f2937',
@@ -192,19 +188,21 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
     // Volume series on a separate pane (bottom)
     volumeSeriesRef.current = chart.addHistogramSeries({
         priceFormat: { type: 'volume' },
-        priceScaleId: '', // Use a separate price scale for volume
+        priceScaleId: '',
     });
-    chart.priceScale('').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
+    chart.priceScale('').applyOptions({
+        scaleMargins: { top: 0.8, bottom: 0 },
+    });
 
     // RSI pane
-    const rsiPane = chart.addPane({
-        id: rsiPaneIdRef.current,
-        heightRatio: 0.2
-    });
+    const rsiPriceScaleId = 'rsi';
     rsiSeriesRef.current = chart.addLineSeries({
-      priceScaleId: rsiPaneIdRef.current,
+      priceScaleId: rsiPriceScaleId,
       color: 'rgba(255, 215, 0, 1)',
       lineWidth: 2,
+    });
+    chart.priceScale(rsiPriceScaleId).applyOptions({
+        scaleMargins: { top: 0, bottom: 0.8 },
     });
     
     rsiSeriesRef.current.createPriceLine({ price: 70, color: 'rgba(255, 0, 0, 0.5)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Overbought' });
@@ -257,11 +255,12 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
   }, [theme])
 
   const updateIndicators = (data: OhlcData[]) => {
+    if (data.length < 20) return; // Not enough data for indicators
     if (sma20SeriesRef.current) {
       const sma20 = calculateSMA(data, 20);
       sma20SeriesRef.current.setData(sma20);
     }
-    if (sma50SeriesRef.current) {
+    if (sma50SeriesRef.current && data.length >= 50) {
       const sma50 = calculateSMA(data, 50);
       sma50SeriesRef.current.setData(sma50);
     }
@@ -270,7 +269,7 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
         bbUpperSeriesRef.current.setData(bb.upper);
         bbLowerSeriesRef.current.setData(bb.lower);
     }
-    if (rsiSeriesRef.current) {
+    if (rsiSeriesRef.current && data.length >= 15) { // RSI period is 14, needs at least 15 points
         const rsi = calculateRSI(data, 14);
         rsiSeriesRef.current.setData(rsi);
     }
@@ -313,7 +312,6 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
             };
             
             if (candlestickSeriesRef.current && volumeSeriesRef.current) {
-               // Update or add the new candle
               const lastCandle = dataRef.current[dataRef.current.length - 1];
               if (newCandle.time === lastCandle.time) {
                 dataRef.current[dataRef.current.length - 1] = newCandle;
