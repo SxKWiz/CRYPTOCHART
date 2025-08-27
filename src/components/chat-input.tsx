@@ -13,6 +13,13 @@ interface ChatInputProps {
 export function ChatInput({ onSubmit, disabled }: ChatInputProps) {
   const [input, setInput] = useState('');
 
+  const getPlaceholder = () => {
+    if (disabled && !input) {
+      return "Start an analysis or continue the conversation..."
+    }
+    return "Ask a follow-up question..."
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || disabled) return;
@@ -33,7 +40,7 @@ export function ChatInput({ onSubmit, disabled }: ChatInputProps) {
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={disabled ? "First, run an analysis to start a conversation." : "Ask a follow-up question..."}
+        placeholder={getPlaceholder()}
         className="pr-16"
         rows={1}
         disabled={disabled}

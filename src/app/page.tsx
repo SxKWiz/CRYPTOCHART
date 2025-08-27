@@ -117,6 +117,9 @@ export default function Home() {
       setIsResponding(false);
     }
   };
+  
+  const userMessagesCount = messages.filter(m => m.role === 'user').length;
+  const isChatDisabled = messages.length === 0 || isLoading || isResponding || userMessagesCount >= 5;
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -199,8 +202,13 @@ export default function Home() {
                     </div>
                  )}
               </div>
-               <div className="mt-auto">
-                <ChatInput onSubmit={handleSendMessage} disabled={messages.length === 0 || isLoading || isResponding} />
+               <div className="mt-auto pt-4">
+                <ChatInput onSubmit={handleSendMessage} disabled={isChatDisabled} />
+                {userMessagesCount >= 5 && (
+                    <p className="text-xs text-center text-muted-foreground mt-2">
+                        You have reached the 5-question limit for this analysis.
+                    </p>
+                )}
               </div>
             </CardContent>
           </Card>
