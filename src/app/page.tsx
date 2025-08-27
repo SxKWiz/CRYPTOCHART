@@ -40,6 +40,7 @@ export interface IndicatorVisibility {
   sma50: boolean;
   bb: boolean;
   rsi: boolean;
+  macd: boolean;
 }
 
 export default function Home() {
@@ -57,6 +58,7 @@ export default function Home() {
     sma50: true,
     bb: true,
     rsi: true,
+    macd: false,
   })
 
 
@@ -171,27 +173,33 @@ export default function Home() {
                       <DropdownMenuSeparator />
                       <DropdownMenuCheckboxItem
                         checked={indicators.sma20}
-                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, sma20: checked}))}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, sma20: !!checked}))}
                       >
                         SMA 20
                       </DropdownMenuCheckboxItem>
                        <DropdownMenuCheckboxItem
                         checked={indicators.sma50}
-                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, sma50: checked}))}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, sma50: !!checked}))}
                       >
                         SMA 50
                       </DropdownMenuCheckboxItem>
                        <DropdownMenuCheckboxItem
                         checked={indicators.bb}
-                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, bb: checked}))}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, bb: !!checked}))}
                       >
                         Bollinger Bands
                       </DropdownMenuCheckboxItem>
                       <DropdownMenuCheckboxItem
                         checked={indicators.rsi}
-                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, rsi: checked}))}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, rsi: !!checked}))}
                       >
                         RSI
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={indicators.macd}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, macd: !!checked}))}
+                      >
+                        MACD
                       </DropdownMenuCheckboxItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

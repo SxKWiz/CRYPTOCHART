@@ -105,6 +105,57 @@ function calculateRSI(data: OhlcData[], period: number) {
   return rsiData;
 }
 
+function calculateEMA(data: number[], period: number) {
+    const ema = [];
+    const k = 2 / (period + 1);
+    let sum = 0;
+    for(let i=0; i<period; i++) {
+        sum += data[i];
+    }
+    ema.push(sum / period);
+    for (let i = period; i < data.length; i++) {
+        ema.push(data[i] * k + ema[ema.length - 1] * (1 - k));
+    }
+    return ema;
+}
+
+function calculateMACD(data: OhlcData[], fastPeriod: number, slowPeriod: number, signalPeriod: number) {
+    const macdData = { macdLine: [], signalLine: [], histogram: [] };
+    if (data.length < slowPeriod) return macdData;
+
+    const closePrices = data.map(d => d.close);
+    const emaFast = calculateEMA(closePrices, fastPeriod);
+    const emaSlow = calculateEMA(closePrices, slowPeriod);
+    
+    const macdLine = [];
+    // Align EMA arrays. emaSlow is shorter.
+    const emaFastAligned = emaFast.slice(emaFast.length - emaSlow.length);
+
+    for (let i = 0; i < emaSlow.length; i++) {
+        macdLine.push(emaFastAligned[i] - emaSlow[i]);
+    }
+    
+    if (macdLine.length < signalPeriod) return macdData;
+
+    const signalLine = calculateEMA(macdLine, signalPeriod);
+    const macdLineAligned = macdLine.slice(macdLine.length - signalLine.length);
+    const dataAligned = data.slice(data.length - signalLine.length);
+
+    for (let i = 0; i < signalLine.length; i++) {
+        const time = dataAligned[i].time;
+        const histogramValue = macdLineAligned[i] - signalLine[i];
+        macdData.macdLine.push({ time, value: macdLineAligned[i] });
+        macdData.signalLine.push({ time, value: signalLine[i] });
+        macdData.histogram.push({
+            time,
+            value: histogramValue,
+            color: histogramValue >= 0 ? 'rgba(0, 150, 136, 0.5)' : 'rgba(255, 82, 82, 0.5)'
+        });
+    }
+
+    return macdData;
+}
+
 
 async function fetchBinanceData(ticker: string, interval: string): Promise<{ ohlc: OhlcData[], volume: VolumeData[] }> {
   const response = await fetch(`https://api.binance.com/api/v3/klines?symbol=${ticker.toUpperCase()}&interval=${interval}&limit=200`);
@@ -141,9 +192,14 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
   const sma50SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const bbUpperSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const bbLowerSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const rsiSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   
+  const rsiSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const macdLineSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const macdSignalSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const macdHistogramSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+
   const rsiPriceScaleId = 'rsiPriceScale';
+  const macdPriceScaleId = 'macdPriceScale';
   const dataRef = useRef<OhlcData[]>([]);
 
 
@@ -222,6 +278,17 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
         visible: false,
     });
 
+    // MACD Series
+    macdLineSeriesRef.current = chart.addLineSeries({ priceScaleId: macdPriceScaleId, color: 'rgba(30, 144, 255, 1)', lineWidth: 2 });
+    macdSignalSeriesRef.current = chart.addLineSeries({ priceScaleId: macdPriceScaleId, color: 'rgba(255, 165, 0, 1)', lineWidth: 2 });
+    macdHistogramSeriesRef.current = chart.addHistogramSeries({ priceScaleId: macdPriceScaleId, priceFormat: { type: 'volume' }});
+
+    chart.priceScale(macdPriceScaleId).applyOptions({
+      height: 100,
+      scaleMargins: { top: 0.9, bottom: 0 },
+      visible: false,
+    });
+
 
     // SMAs
     sma20SeriesRef.current = chart.addLineSeries({ color: 'rgba(255, 165, 0, 1)', lineWidth: 2, priceScaleId: 'right' });
@@ -287,6 +354,12 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
         const rsi = calculateRSI(data, 14);
         rsiSeriesRef.current.setData(rsi);
     }
+    if (macdLineSeriesRef.current && macdSignalSeriesRef.current && macdHistogramSeriesRef.current && data.length >= 26) {
+        const macd = calculateMACD(data, 12, 26, 9);
+        macdLineSeriesRef.current.setData(macd.macdLine);
+        macdSignalSeriesRef.current.setData(macd.signalLine);
+        macdHistogramSeriesRef.current.setData(macd.histogram);
+    }
   };
 
   useEffect(() => {
@@ -296,8 +369,14 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
     sma50SeriesRef.current?.applyOptions({ visible: indicatorVisibility.sma50 });
     bbUpperSeriesRef.current?.applyOptions({ visible: indicatorVisibility.bb });
     bbLowerSeriesRef.current?.applyOptions({ visible: indicatorVisibility.bb });
+    
     rsiSeriesRef.current?.applyOptions({ visible: indicatorVisibility.rsi });
     chartRef.current.priceScale(rsiPriceScaleId).applyOptions({ visible: indicatorVisibility.rsi });
+    
+    macdLineSeriesRef.current?.applyOptions({ visible: indicatorVisibility.macd });
+    macdSignalSeriesRef.current?.applyOptions({ visible: indicatorVisibility.macd });
+    macdHistogramSeriesRef.current?.applyOptions({ visible: indicatorVisibility.macd });
+    chartRef.current.priceScale(macdPriceScaleId).applyOptions({ visible: indicatorVisibility.macd });
     
   }, [indicatorVisibility])
 
@@ -343,8 +422,6 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
                 dataRef.current[dataRef.current.length - 1] = newCandle;
               } else {
                 dataRef.current.push(newCandle);
-                // Keep the array size constant, but don't shift if you want to see history grow
-                // dataRef.current.shift(); 
               }
               candlestickSeriesRef.current.update(newCandle);
               volumeSeriesRef.current.update(newVolume);
