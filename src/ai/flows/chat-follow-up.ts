@@ -69,7 +69,10 @@ Risk/Reward Ratio: ${signal.riskRewardRatio.toFixed(2)}:1
 
 const followUpPrompt = ai.definePrompt({
   name: 'chatFollowUpPrompt',
-  input: { schema: ChatFollowUpInputSchema },
+  input: { schema: z.object({
+    historyAsString: z.string(),
+    question: z.string(),
+  }) },
   output: { schema: ChatFollowUpOutputSchema },
   prompt: `You are an expert cryptocurrency trading analyst acting as a helpful assistant.
   The user has received an initial trade analysis from you and is now asking a follow-up question.
@@ -78,15 +81,13 @@ const followUpPrompt = ai.definePrompt({
   Do not repeat the full analysis unless asked. Focus on answering the specific question.
 
   Chat History:
-  {{{stringifyMessages history}}}
+  {{{historyAsString}}}
 
   User's Question:
   {{{question}}}
 
   Your Answer:
   `,
-  // Register the helper function with the prompt
-  templateHelpers: { stringifyMessages },
 });
 
 
@@ -97,7 +98,15 @@ const chatFollowUpFlow = ai.defineFlow(
     outputSchema: ChatFollowUpOutputSchema,
   },
   async (input) => {
-    const { output } = await followUpPrompt(input);
+    // Pre-process the history into a string here
+    const historyAsString = stringifyMessages(input.history);
+
+    // Call the prompt with the processed string
+    const { output } = await followUpPrompt({
+      historyAsString: historyAsString,
+      question: input.question,
+    });
+    
     return output!;
   }
 );
