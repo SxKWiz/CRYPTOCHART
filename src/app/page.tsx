@@ -1,17 +1,18 @@
 'use client';
 
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CryptoChart, type CryptoChartRef } from '@/components/crypto-chart';
-import { AnalysisResult } from '@/components/analysis-result';
+import { ChatMessages } from '@/components/chat-messages';
 import { useToast } from '@/hooks/use-toast';
 import { analyzeChartAction } from './actions';
-import type { TradeSignal, OhlcData } from '@/types';
+import type { TradeSignal, OhlcData, Message } from '@/types';
 import { LoaderCircle } from 'lucide-react';
 import { useAuth } from '@/components/auth-provider';
 import Link from 'next/link';
+import { ChatInput } from '@/components/chat-input';
 
 const popularPairs = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT'];
 const timeframes = [
@@ -25,7 +26,7 @@ export default function Home() {
   const [ticker, setTicker] = useState('BTCUSDT');
   const [interval, setInterval] = useState('1h');
   const [ohlcvData, setOhlcvData] = useState<OhlcData[]>([]);
-  const [analysis, setAnalysis] = useState<TradeSignal | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const chartRef = useRef<CryptoChartRef>(null);
   const { toast } = useToast();
@@ -42,7 +43,7 @@ export default function Home() {
     }
 
     setIsLoading(true);
-    setAnalysis(null);
+    setMessages([]);
 
     try {
       const chartDataUri = await chartRef.current.takeScreenshot();
@@ -64,7 +65,7 @@ export default function Home() {
       }
       
       if (result.data) {
-        setAnalysis(result.data.tradeSignal);
+        setMessages([{ role: 'model', content: result.data.tradeSignal }]);
         toast({
           title: 'Analysis Complete',
           description: `Successfully analyzed ${ticker} on the ${interval} timeframe.`,
@@ -82,6 +83,11 @@ export default function Home() {
       setIsLoading(false);
     }
   }, [ticker, ohlcvData, toast, user, interval]);
+
+  const handleSendMessage = (message: string) => {
+    // TODO: Implement follow-up message handling
+    console.log('Sending message:', message);
+  }
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -132,12 +138,12 @@ export default function Home() {
         </div>
 
         <div className="lg:col-span-1">
-          <Card className="sticky top-20">
+          <Card className="sticky top-20 flex h-[80vh] flex-col">
             <CardHeader>
               <CardTitle>AI Analysis</CardTitle>
               <p className="text-muted-foreground text-sm">Powered by Gemini 2.5 Pro</p>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            <CardContent className="flex flex-1 flex-col gap-4">
               <Button onClick={handleAnalysis} disabled={isLoading || !user} size="lg" className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
                 {isLoading ? (
                   <>
@@ -153,15 +159,20 @@ export default function Home() {
                   Please <Link href="/login" className="underline font-semibold">login</Link> to use the analysis feature.
                 </p>
               )}
-              {analysis ? (
-                 <AnalysisResult analysis={analysis} />
-              ) : (
-                <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
-                  <p className="text-muted-foreground">
-                    {isLoading ? 'Generating insights...' : 'Click "Analyze Chart" to get AI trade signals.'}
-                  </p>
-                </div>
-              )}
+              <div className="flex-1 space-y-4 overflow-y-auto pr-4">
+                 {messages.length > 0 ? (
+                    <ChatMessages messages={messages} />
+                 ) : (
+                    <div className="flex h-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
+                        <p className="text-center text-muted-foreground">
+                        {isLoading ? 'Generating insights...' : 'Click "Analyze Chart" to get AI trade signals.'}
+                        </p>
+                    </div>
+                 )}
+              </div>
+               <div className="mt-auto">
+                <ChatInput onSubmit={handleSendMessage} disabled={messages.length === 0 || isLoading} />
+              </div>
             </CardContent>
           </Card>
         </div>

@@ -1,15 +1,15 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import type { TradeSignal } from "@/types";
+import type { Message, TradeSignal } from "@/types";
 import { Badge } from "./ui/badge";
-import { CheckCircle, TrendingDown, TrendingUp, XCircle, Info } from "lucide-react";
+import { CheckCircle, TrendingDown, TrendingUp, XCircle, Info, Bot } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface AnalysisResultProps {
-  analysis: TradeSignal;
+interface ChatMessagesProps {
+  messages: Message[];
 }
 
-export function AnalysisResult({ analysis }: AnalysisResultProps) {
+function AnalysisResult({ analysis }: { analysis: TradeSignal }) {
 
   const getRatioColor = (ratio: number) => {
     if (ratio >= 2) return "text-green-500";
@@ -69,6 +69,33 @@ export function AnalysisResult({ analysis }: AnalysisResultProps) {
             <p className="font-mono">{analysis.stopLossLevel}</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+
+export function ChatMessages({ messages }: ChatMessagesProps) {
+  return (
+    <div className="space-y-4">
+      {messages.map((message, index) => (
+        <div key={index} className={cn("flex items-start gap-3", message.role === 'user' ? 'justify-end' : '')}>
+            {message.role === 'model' && (
+                 <div className="bg-primary/10 p-2 rounded-full">
+                    <Bot className="h-5 w-5 text-primary" />
+                </div>
+            )}
+             <div className={cn(
+              "rounded-lg p-3 text-sm",
+              message.role === 'user' ? 'bg-muted' : 'bg-card border'
+            )}>
+              {typeof message.content === 'string' ? (
+                <p>{message.content}</p>
+              ) : (
+                <AnalysisResult analysis={message.content} />
+              )}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -33,3 +33,8 @@ export interface Analysis {
   tradeSignal: TradeSignal;
   createdAt: Timestamp;
 }
+
+export type Message = {
+    role: 'user' | 'model';
+    content: string | TradeSignal;
+}
