@@ -167,7 +167,7 @@ export default function Home() {
         </div>
 
         <div className="lg:col-span-1">
-          <Card className="sticky top-20 flex h-[80vh] flex-col">
+          <Card className="sticky top-20 flex flex-col">
             <CardHeader>
               <CardTitle>AI Analysis</CardTitle>
               <p className="text-muted-foreground text-sm">Powered by Gemini 2.5 Pro</p>
@@ -192,7 +192,7 @@ export default function Home() {
                  {messages.length > 0 ? (
                     <ChatMessages messages={messages} isLoading={isResponding} />
                  ) : (
-                    <div className="flex h-full items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
+                    <div className="flex h-full min-h-[300px] items-center justify-center rounded-lg border-2 border-dashed bg-muted/50">
                         <p className="text-center text-muted-foreground">
                         {isLoading ? 'Generating insights...' : 'Click "Analyze Chart" to get AI trade signals.'}
                         </p>
