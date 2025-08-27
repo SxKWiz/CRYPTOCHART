@@ -11,7 +11,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import type { ChatHistory, TradeSignal } from '@/types';
 
 // Define the schema for a single message in the chat history
