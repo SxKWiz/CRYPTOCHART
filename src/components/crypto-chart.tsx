@@ -73,6 +73,8 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
       },
       timeScale: {
         borderColor: theme === 'dark' ? '#4b5563' : '#d1d5db',
+        timeVisible: true,
+        secondsVisible: false,
       },
       rightPriceScale: {
         borderColor: theme === 'dark' ? '#4b5563' : '#d1d5db',
@@ -132,7 +134,9 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
 
   useEffect(() => {
     let isMounted = true;
-    async function getData() {
+    let ws: WebSocket | null = null;
+  
+    async function setupChart() {
       try {
         const { ohlc, volume } = await fetchBinanceData(ticker);
         if (isMounted && candlestickSeriesRef.current && volumeSeriesRef.current) {
@@ -140,13 +144,46 @@ export const CryptoChart = forwardRef<CryptoChartRef, CryptoChartProps>(({ ticke
           volumeSeriesRef.current.setData(volume);
           chartRef.current?.timeScale().fitContent();
           onDataLoaded(ohlc);
+          
+          // Connect to WebSocket
+          const streamName = `${ticker.toLowerCase()}@kline_1h`;
+          ws = new WebSocket(`wss://stream.binance.com:9443/ws/${streamName}`);
+          
+          ws.onmessage = (event) => {
+            const message = JSON.parse(event.data);
+            const kline = message.k;
+            const newCandle = {
+              time: (kline.t / 1000) as UTCTimestamp,
+              open: parseFloat(kline.o),
+              high: parseFloat(kline.h),
+              low: parseFloat(kline.l),
+              close: parseFloat(kline.c),
+            };
+            const newVolume = {
+              time: (kline.t / 1000) as UTCTimestamp,
+              value: parseFloat(kline.v),
+              color: newCandle.close > newCandle.open ? 'rgba(0, 150, 136, 0.5)' : 'rgba(255, 82, 82, 0.5)',
+            };
+            
+            if (candlestickSeriesRef.current && volumeSeriesRef.current) {
+              candlestickSeriesRef.current.update(newCandle);
+              volumeSeriesRef.current.update(newVolume);
+            }
+          };
         }
       } catch (error) {
         console.error(error);
       }
     }
-    getData();
-    return () => { isMounted = false };
+  
+    setupChart();
+  
+    return () => { 
+      isMounted = false;
+      if (ws) {
+        ws.close();
+      }
+    };
   }, [ticker, onDataLoaded]);
   
   useImperativeHandle(ref, () => ({
