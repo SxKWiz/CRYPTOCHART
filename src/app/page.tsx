@@ -9,15 +9,24 @@ import { ChatMessages } from '@/components/chat-messages';
 import { useToast } from '@/hooks/use-toast';
 import { analyzeChartAction, chatFollowUpAction } from './actions';
 import type { TradeSignal, OhlcData, Message } from '@/types';
-import { LoaderCircle } from 'lucide-react';
+import { ChevronDown, LoaderCircle } from 'lucide-react';
 import { useAuth } from '@/components/auth-provider';
 import Link from 'next/link';
 import { ChatInput } from '@/components/chat-input';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 const popularPairs = [
     'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT', 
     'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT', 'MATICUSDT', 'LTCUSDT',
-    'BCHUSDT', 'UNIUSDT', 'NEARUSDT', 'TRXUSDT', 'SHIBUSDT'
+    'BCHUSDT', 'UNIUSDT', 'NEARUSDT', 'TRXUSDT', 'SHIBUSDT', 'ATOMUSDT',
+    'ETCUSDT', 'FILUSDT', 'ICPUSDT', 'XLMUSDT', 'AAVEUSDT', 'HBARUSDT'
 ];
 const timeframes = [
   { value: '15m', label: '15 Minutes' },
@@ -25,6 +34,13 @@ const timeframes = [
   { value: '4h', label: '4 Hours' },
   { value: '1d', label: '1 Day' },
 ];
+
+export interface IndicatorVisibility {
+  sma20: boolean;
+  sma50: boolean;
+  bb: boolean;
+  rsi: boolean;
+}
 
 export default function Home() {
   const [ticker, setTicker] = useState('BTCUSDT');
@@ -36,6 +52,13 @@ export default function Home() {
   const chartRef = useRef<CryptoChartRef>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+  const [indicators, setIndicators] = useState<IndicatorVisibility>({
+    sma20: true,
+    sma50: true,
+    bb: true,
+    rsi: true,
+  })
+
 
   const handleAnalysis = useCallback(async () => {
     if (!chartRef.current || !user) {
@@ -135,9 +158,45 @@ export default function Home() {
                 <CardTitle>{ticker} Chart</CardTitle>
                 <p className="text-muted-foreground text-sm">{timeframes.find(t => t.value === interval)?.label} interval from Binance</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline">
+                        Indicators
+                        <ChevronDown className="ml-2 h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuLabel>Toggle Indicators</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuCheckboxItem
+                        checked={indicators.sma20}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, sma20: checked}))}
+                      >
+                        SMA 20
+                      </DropdownMenuCheckboxItem>
+                       <DropdownMenuCheckboxItem
+                        checked={indicators.sma50}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, sma50: checked}))}
+                      >
+                        SMA 50
+                      </DropdownMenuCheckboxItem>
+                       <DropdownMenuCheckboxItem
+                        checked={indicators.bb}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, bb: checked}))}
+                      >
+                        Bollinger Bands
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={indicators.rsi}
+                        onCheckedChange={(checked) => setIndicators(prev => ({...prev, rsi: checked}))}
+                      >
+                        RSI
+                      </DropdownMenuCheckboxItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 <Select value={interval} onValueChange={setInterval}>
-                    <SelectTrigger className="w-[120px]">
+                    <SelectTrigger className="w-auto min-w-[120px]">
                       <SelectValue placeholder="Select interval" />
                     </SelectTrigger>
                     <SelectContent>
@@ -149,7 +208,7 @@ export default function Home() {
                     </SelectContent>
                   </Select>
                   <Select value={ticker} onValueChange={setTicker}>
-                    <SelectTrigger className="w-[180px]">
+                    <SelectTrigger className="w-auto min-w-[150px]">
                       <SelectValue placeholder="Select a pair" />
                     </SelectTrigger>
                     <SelectContent>
@@ -168,13 +227,14 @@ export default function Home() {
                 ticker={ticker}
                 interval={interval}
                 onDataLoaded={setOhlcvData}
+                indicatorVisibility={indicators}
               />
             </CardContent>
           </Card>
         </div>
 
         <div className="lg:col-span-1">
-          <Card className="sticky top-20 flex flex-col">
+          <Card className="sticky top-20 flex min-h-[80vh] flex-col">
             <CardHeader>
               <CardTitle>AI Analysis</CardTitle>
               <p className="text-muted-foreground text-sm">Powered by Gemini 2.5 Pro</p>
