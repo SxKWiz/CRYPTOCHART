@@ -31,7 +31,7 @@ async function fetchBinanceData(ticker: string): Promise<{ ohlc: OhlcData[], vol
     const close = parseFloat(d[4]);
     const vol = parseFloat(d[5]);
     
-    ohlc.push({ time, open, high, low, close });
+    ohlc.push({ time, open, high, low, close, volume: vol });
     volume.push({ time, value: vol, color: close > open ? 'rgba(0, 150, 136, 0.5)' : 'rgba(255, 82, 82, 0.5)' });
   });
 
