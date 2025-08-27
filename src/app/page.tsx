@@ -14,7 +14,11 @@ import { useAuth } from '@/components/auth-provider';
 import Link from 'next/link';
 import { ChatInput } from '@/components/chat-input';
 
-const popularPairs = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT'];
+const popularPairs = [
+    'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT', 
+    'ADAUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT', 'MATICUSDT', 'LTCUSDT',
+    'BCHUSDT', 'UNIUSDT', 'NEARUSDT', 'TRXUSDT', 'SHIBUSDT'
+];
 const timeframes = [
   { value: '15m', label: '15 Minutes' },
   { value: '1h', label: '1 Hour' },
